@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FoodHub Menu</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        /* --- ОСНОВНИЙ СТИЛЬ --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #F3F4F6; /* Світло-сірий фон */
+            margin: 0;
+            padding: 0;
+            padding-bottom: 80px; /* Місце для нижнього меню */
+            color: #1F2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- БАНЕР --- */
+        .header {
+            background: linear-gradient(135deg, #FF4B2B 0%, #FF416C 100%);
+            padding: 20px;
+            text-align: center;
+            color: white;
+            border-bottom-left-radius: 25px;
+            border-bottom-right-radius: 25px;
+            box-shadow: 0 4px 15px rgba(255, 75, 43, 0.3);
+            position: relative;
+            z-index: 10;
+        }
+        .header h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+        .header p { margin: 5px 0 0; font-size: 14px; opacity: 0.9; }
+
+        /* --- КАТЕГОРІЇ (Скрол) --- */
+        .categories {
+            display: flex;
+            overflow-x: auto;
+            padding: 15px;
+            gap: 10px;
+            scrollbar-width: none; /* Приховати скролбар */
+        }
+        .categories::-webkit-scrollbar { display: none; }
+        .cat-btn {
+            background: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+        .cat-btn.active {
+            background: #FF4B2B;
+            color: white;
+            box-shadow: 0 4px 10px rgba(255, 75, 43, 0.4);
+        }
+
+        /* --- СІТКА ТОВАРІВ (3 в ряд) --- */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr); /* 3 стовпці */
+            gap: 8px;
+            padding: 10px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-bottom: 10px;
+            position: relative;
+        }
+
+        .card img {
+            width: 100%;
+            height: 80px;
+            object-fit: cover;
+            background: #eee;
+        }
+
+        .card-title {
+            font-size: 11px;
+            font-weight: 700;
+            margin: 8px 5px 4px;
+            text-align: center;
+            line-height: 1.2;
+            height: 26px; /* Обмеження висоти назви */
+            overflow: hidden;
+        }
+
+        .card-price {
+            font-size: 12px;
+            color: #FF4B2B;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .add-btn {
+            background: #FF4B2B;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            width: 24px;
+            height: 24px;
+            font-size: 18px;
+            line-height: 24px;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* --- НИЖНЄ МЕНЮ --- */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: white;
+            display: flex;
+            justify-content: space-around;
+            padding: 12px 0;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+            z-index: 90;
+        }
+        .nav-item {
+            text-align: center;
+            font-size: 10px;
+            color: #9CA3AF;
+            cursor: pointer;
+        }
+        .nav-item.active { color: #FF4B2B; font-weight: bold; }
+        .nav-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+
+        /* БЕЙДЖИК КОШИКА */
+        #cart-count {
+            background: #FF4B2B;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 10px;
+            position: absolute;
+            top: -5px;
+            right: 25px;
+            display: none;
+        }
+
+        /* --- МОДАЛЬНЕ ВІКНО КОШИКА --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(3px);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: flex-end; /* Виїжджає знизу або по центру */
+        }
+        
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 400px;
+            border-radius: 20px 20px 0 0; /* Закруглені зверху */
+            padding: 20px;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+            margin-bottom: 0; /* Притиснуто до низу */
+            animation: slideUp 0.3s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .cart-item-info { font-size: 14px; }
+        .cart-item-price { font-weight: bold; color: #FF4B2B; }
+        
+        .form-group { margin-top: 15px; }
+        .form-label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            box-sizing: border-box; /* Щоб не вилазило */
+            outline: none;
+        }
+        .form-input:focus { border-color: #FF4B2B; }
+
+        .total-price {
+            font-size: 18px;
+            font-weight: 800;
+            text-align: right;
+            margin: 20px 0;
+        }
+
+        .order-btn {
+            background: #FF4B2B;
+            color: white;
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            color: #999;
+            cursor: pointer;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>FoodHub 🍔</h1>
+        <p>Швидка доставка в гуртожиток</p>
+    </div>
+
+    <div class="categories">
+        <div class="cat-btn active" onclick="filterMenu('all')">Всі</div>
+        <div class="cat-btn" onclick="filterMenu('main')">Основне</div>
+        <div class="cat-btn" onclick="filterMenu('snacks')">Снеки</div>
+        <div class="cat-btn" onclick="filterMenu('drinks')">Напої</div>
+        <div class="cat-btn" onclick="filterMenu('dessert')">Десерти</div>
+        <div class="cat-btn" onclick="filterMenu('alc')">18+</div>
+    </div>
+
+    <div class="menu-grid" id="menu-container">
+        </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active">
+            <span class="nav-icon">🏠</span>
+            Головна
+        </div>
+        <div class="nav-item" onclick="openCart()">
+            <div style="position: relative; display: inline-block;">
+                <span class="nav-icon">🛒</span>
+                <span id="cart-count">0</span>
+            </div>
+            Кошик
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="cart-modal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeCart()">&times;</button>
+            <h2>Твоє замовлення</h2>
+            
+            <div id="cart-items-list">
+                <p style="text-align: center; color: #999;">Кошик порожній 😔</p>
+            </div>
+
+            <div class="total-price" id="total-price">Разом: 0 грн</div>
+
+            <div class="form-group">
+                <label class="form-label">Твоє ім'я</label>
+                <input type="text" id="name" class="form-input" placeholder="Введи ім'я">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Номер кімнати</label>
+                <input type="text" id="room" class="form-input" placeholder="Напр: 202а">
+            </div>
+
+            <br>
+            <button class="order-btn" onclick="submitOrder()">Замовити в Telegram</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Розгорнути на весь екран
+
+        // --- БАЗА ТОВАРІВ ---
+        // Використовую заглушки для фото (placehold.co), ти можеш вставити свої посилання
+        const products = [
+            { id: 1, name: "Піца", price: 250, cat: "main", img: "https://placehold.co/150x150/orange/white?text=Pizza" },
+            { id: 2, name: "Шавуха", price: 180, cat: "main", img: "https://placehold.co/150x150/brown/white?text=Kebab" },
+            { id: 3, name: "Шаверма батон", price: 200, cat: "main", img: "https://placehold.co/150x150/brown/white?text=Baton" },
+            { id: 4, name: "Картопля фрі", price: 80, cat: "main", img: "https://placehold.co/150x150/yellow/black?text=Fries" },
+            { id: 5, name: "Бургер", price: 190, cat: "main", img: "https://placehold.co/150x150/orange/white?text=Burger" },
+            { id: 6, name: "Хотдог", price: 120, cat: "main", img: "https://placehold.co/150x150/red/white?text=Hotdog" },
+            { id: 7, name: "Чіпси", price: 60, cat: "snacks", img: "https://placehold.co/150x150/gold/white?text=Chips" },
+            { id: 8, name: "Сухарики", price: 40, cat: "snacks", img: "https://placehold.co/150x150/brown/white?text=Snack" },
+            { id: 9, name: "Кола 0.33", price: 40, cat: "drinks", img: "https://placehold.co/150x150/black/white?text=Cola" },
+            { id: 10, name: "Пиво", price: 65, cat: "alc", img: "https://placehold.co/150x150/orange/white?text=Beer" },
+            { id: 11, name: "Пампушки", price: 50, cat: "dessert", img: "https://placehold.co/150x150/pink/white?text=Donut" },
+            { id: 12, name: "Кетчуп", price: 15, cat: "other", img: "https://placehold.co/150x150/red/white?text=Sauce" }
+        ];
+
+        let cart = {}; // Об'єкт кошика { id: count }
+
+        // --- ВІДОБРАЖЕННЯ ТОВАРІВ ---
+        function renderMenu(category = 'all') {
+            const container = document.getElementById('menu-container');
+            container.innerHTML = '';
+
+            products.forEach(item => {
+                if (category === 'all' || item.cat === category) {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <img src="${item.img}" alt="${item.name}">
+                        <div class="card-title">${item.name}</div>
+                        <div class="card-price">${item.price} грн</div>
+                        <button class="add-btn" onclick="addToCart(${item.id})">+</button>
+                    `;
+                    container.appendChild(card);
+                }
+            });
+        }
+
+        // --- ФУНКЦІЇ КОШИКА ---
+        function addToCart(id) {
+            if (cart[id]) {
+                cart[id]++;
+            } else {
+                cart[id] = 1;
+            }
+            updateCartBadge();
+            
+            // Вібрація при додаванні (працює в телефоні)
+            if(tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        }
+
+        function updateCartBadge() {
+            const count = Object.values(cart).reduce((a, b) => a + b, 0);
+            const badge = document.getElementById('cart-count');
+            if (count > 0) {
+                badge.style.display = 'block';
+                badge.innerText = count;
+                tg.MainButton.setText(`Кошик (${count})`);
+                tg.MainButton.show();
+                tg.MainButton.onClick(openCart); // Кнопка Телеграм "View Cart"
+            } else {
+                badge.style.display = 'none';
+                tg.MainButton.hide();
+            }
+        }
+
+        function openCart() {
+            const modal = document.getElementById('cart-modal');
+            const list = document.getElementById('cart-items-list');
+            const totalEl = document.getElementById('total-price');
+            
+            modal.style.display = 'flex';
+            list.innerHTML = '';
+            
+            let total = 0;
+            let hasItems = false;
+
+            for (const [id, count] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                if (product) {
+                    hasItems = true;
+                    total += product.price * count;
+                    list.innerHTML += `
+                        <div class="cart-item">
+                            <div class="cart-item-info">
+                                <b>${product.name}</b> x ${count}
+                            </div>
+                            <div class="cart-item-price">${product.price * count} грн</div>
+                        </div>
+                    `;
+                }
+            }
+
+            if (!hasItems) list.innerHTML = '<p style="text-align: center; color: #999;">Поки що пусто...</p>';
+            totalEl.innerText = `Разом: ${total} грн`;
+        }
+
+        function closeCart() {
+            document.getElementById('cart-modal').style.display = 'none';
+        }
+
+        // --- ВІДПРАВКА ЗАМОВЛЕННЯ ---
+        function submitOrder() {
+            const name = document.getElementById('name').value;
+            const room = document.getElementById('room').value;
+            
+            if (!name || !room) {
+                tg.showAlert("Будь ласка, введіть ім'я та номер кімнати!");
+                return;
+            }
+
+            if (Object.keys(cart).length === 0) {
+                tg.showAlert("Кошик порожній!");
+                return;
+            }
+
+            // Формуємо красивий чек для повідомлення
+            let orderText = `🛒 *Нове замовлення!* \n\n👤 *Клієнт:* ${name}\n🚪 *Кімната:* ${room}\n\n📋 *Список:*`;
+            let total = 0;
+
+            for (const [id, count] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                orderText += `\n- ${product.name} (${count} шт) — ${product.price * count} грн`;
+                total += product.price * count;
+            }
+
+            orderText += `\n\n💰 *СУМА: ${total} грн*`;
+
+            // Відправка даних боту
+            tg.sendData(orderText);
+        }
+
+        // Запуск при завантаженні
+        renderMenu();
+
+        // Фільтр категорій
+        function filterMenu(cat) {
+            document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            renderMenu(cat);
+        }
+
+    </script>
+</body>
+</html>
